@@ -2,6 +2,13 @@ name: Build PearGram APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - peargram/live-gift-catalog
+
+concurrency:
+  group: peargram-build-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -9,6 +16,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Check out source and submodules
         uses: actions/checkout@v7
