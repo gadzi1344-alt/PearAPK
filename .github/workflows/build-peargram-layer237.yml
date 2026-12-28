@@ -1,0 +1,92 @@
+name: Build PearGram Layer 237 preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - peargram/layer237-preview
+
+concurrency:
+  group: peargram-layer237-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out PearGram source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare O11 Layer 237 source and verify PearGram integration
+        run: bash scripts/peargram-prepare-layer237.sh
+
+      - name: Upload source integration report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: PearGram-Layer237-integration-report
+          path: ${{ runner.temp }}/peargram-layer237/merge-report.txt
+          if-no-files-found: warn
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: Generate disposable preview signing key (no production secrets)
+        run: |
+          set -euo pipefail
+          mkdir -p TMessagesProj/config "$HOME/.gradle"
+          PREVIEW_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$PREVIEW_PASSWORD"
+          keytool -genkeypair -keystore TMessagesProj/config/release.keystore \
+            -storetype PKCS12 -alias preview -keyalg RSA -keysize 3072 \
+            -validity 365 -dname "CN=PearGram Layer 237 Preview" \
+            -storepass "$PREVIEW_PASSWORD" -keypass "$PREVIEW_PASSWORD"
+          {
+            printf 'RELEASE_STORE_PASSWORD=%s\n' "$PREVIEW_PASSWORD"
+            printf 'RELEASE_KEY_ALIAS=preview\n'
+            printf 'RELEASE_KEY_PASSWORD=%s\n' "$PREVIEW_PASSWORD"
+          } >> "$HOME/.gradle/gradle.properties"
+          chmod 600 "$HOME/.gradle/gradle.properties"
+
+      - name: Build separately installable preview APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon \
+            :TMessagesProj_AppStandalone:assembleAfatStandalone \
+            -POWPENGRAM_BUILD=0 -PAPP_PACKAGE=com.peargram.messenger.preview
+
+      - name: Remove signing material
+        if: always()
+        run: |
+          rm -f TMessagesProj/config/release.keystore
+          rm -f "$HOME/.gradle/gradle.properties"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: PearGram-Layer237-preview-APK
+          path: TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk
+          if-no-files-found: error
