@@ -1,0 +1,30 @@
+[
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java",
+    "base": "6ddefb528ccd1c2ef7de3e8f524225b1d52a4b65",
+    "ours": "cb46b521e201de5cfce9ef27988ea28a42a1e270",
+    "upstream": "58a6f695cf67444643ffb173bea2edd8259a3ec9",
+    "resolved": "1d23a38caeb6bdb58169fb4982263daf9e4a333b"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java",
+    "base": "25e29c4c4609d50ed70183d7ca39bc50691fb556",
+    "ours": "e83814c95fbeaf0aeaaf9e926cca4beb926789c2",
+    "upstream": "4d611fbd42e97cc2b7e3b4e0bca5918beaf6c724",
+    "resolved": "f404310b04d839ae2dcca3bdf12287e36b04b709"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java",
+    "base": "ad5e98b987ec0fafa261cf15a79866e5ae477b0b",
+    "ours": "bce93cb26e8f33f1a05ec1c9432677869249afd8",
+    "upstream": "b12d965af04876715568f7cd3a5bbedd1b008fb5",
+    "resolved": "6d02a5e5bd92b95357743f53460726dc132c736f"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/ServerSelectFragment.java",
+    "base": "b5a6b2772839cb1a18e0f76b340f6fd2f60cab95",
+    "ours": "0e80f2dad563cb87acb9444b1e9c8e3cc2d12e2b",
+    "upstream": "a3758cd527ae7e1c2b7f1ef076a253c1c061d814",
+    "resolved": "9772c0905642e274e1a3baa2be1063b034381d87"
+  }
+]

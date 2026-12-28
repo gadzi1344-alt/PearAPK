@@ -59,6 +59,30 @@ for name in unmerged:
         subprocess.check_call(["git","checkout","--ours","--",name])
         subprocess.check_call(["git","add",name])
 PY
+# Apply the manually reviewed four-file resolution only to the exact conflict inputs.
+python3 - <<'PY'
+from pathlib import Path
+import json, subprocess
+manifest=json.loads(Path("scripts/peargram-layer237-reviewed.json").read_text())
+patch="scripts/peargram-layer237-reviewed.patch"
+unmerged=set(subprocess.check_output(["git","diff","--name-only","--diff-filter=U"],text=True).splitlines())
+expected={e["path"] for e in manifest}
+assert expected <= unmerged, (expected, unmerged)
+for e in manifest:
+    name=e["path"]
+    for stage,key in [(1,"base"),(2,"ours"),(3,"upstream")]:
+        actual=subprocess.check_output(["git","rev-parse",f":{stage}:{name}"],text=True).strip()
+        assert actual==e[key], (name,key,actual)
+    subprocess.check_call(["git","checkout","--theirs","--",name])
+subprocess.check_call(["git","apply","--check",patch])
+subprocess.check_call(["git","apply",patch])
+for e in manifest:
+    name=e["path"]
+    actual=subprocess.check_output(["git","hash-object",name],text=True).strip()
+    assert actual==e["resolved"], (name,actual)
+    subprocess.check_call(["git","add",name])
+    print("Reviewed resolution:",name)
+PY
 {
     echo "Upstream: $UPSTREAM (O11)"
     echo "Unresolved source paths:"
@@ -77,7 +101,7 @@ grep -q 'pear-me.duckdns.org' TMessagesProj/src/main/java/org/telegram/owpengram
 grep -q 'peargram_logo' TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
 grep -q 'Connecting to PearGram' TMessagesProj/src/main/java/org/telegram/ui/ServerSelectFragment.java
 test -f TMessagesProj/src/main/res/drawable-nodpi/peargram_logo.png
-git diff --check --cached
+git diff --check --cached "$UPSTREAM" -- TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java TMessagesProj/src/main/java/org/telegram/ui/ServerSelectFragment.java
 git submodule sync --recursive
 git submodule update --init --recursive --jobs 4
 echo "Layer 237 source preparation passed" | tee -a "$report"

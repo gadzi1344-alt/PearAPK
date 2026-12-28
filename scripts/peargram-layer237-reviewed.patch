@@ -1,0 +1,246 @@
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java
+@@ -1517,7 +1517,7 @@
+         if (value == null) {
+             value = getInstance().getLocalizedString(key);
+         }
+-        return value;
++        return pearGramBranding(value);
+     }
+ 
+     public static String getString(@StringRes int res) {
+@@ -4855,6 +4855,17 @@
+         return localizationInternal.getByResName(key);
+     }
+ 
++    private static String pearGramBranding(String value) {
++        if (value == null) {
++            return null;
++        }
++        return value.replace("https://t.me/OwpenGramTips", "https://pear-me.duckdns.org/")
++                .replace("OwpenGram", "PearGram")
++                .replace("Owpengram", "PearGram")
++                .replace("ОупенГрам", "PearGram")
++                .replace("Оупен Грам", "PearGram");
++    }
++
+     // OwpenGram: every string template handed out (getString, formatString, formatSpannable,
+     // getPluralString, formatPluralString*) names the selected account's server instead of
+     // "Telegram" when that account is not on official Telegram ("Telegram Business" ->
+@@ -4873,13 +4884,13 @@
+      */
+     String owpengramBrand(String key, @StringRes int res, String value) {
+         if (value == null || value.isEmpty()) {
+-            return value;
++            return pearGramBranding(value);
+         }
+         final String brand = OwpengramServers.brandNameForAccount(UserConfig.selectedAccount);
+         if (brand == null) {
+-            return value;
+-        }
+-        return OwpengramServers.brandAppText(brand, key, res, value, owpengramPaidProductLabelsToBrand());
++            return pearGramBranding(value);
++        }
++        return pearGramBranding(OwpengramServers.brandAppText(brand, key, res, value, owpengramPaidProductLabelsToBrand()));
+     }
+ 
+     private static final class PaidProductLabels {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java
+@@ -64,6 +64,7 @@
+ import com.android.billingclient.api.QueryProductDetailsParams;
+ 
+ import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
+ import org.telegram.messenger.BillingController;
+ import org.telegram.messenger.BirthdayController;
+ import org.telegram.messenger.BuildVars;
+@@ -87,6 +88,7 @@
+ import org.telegram.messenger.utils.Choreographer60FpsContent;
+ import org.telegram.messenger.utils.DrawableUtils;
+ import org.telegram.messenger.utils.tlutils.AmountUtils;
++import org.telegram.owpengram.OwpengramServers;
+ import org.telegram.tgnet.ConnectionsManager;
+ import org.telegram.tgnet.TLObject;
+ import org.telegram.tgnet.TLRPC;
+@@ -161,6 +163,22 @@
+ public class GiftSheet extends BottomSheetWithRecyclerListView implements NotificationCenter.NotificationCenterDelegate {
+ 
+     private final int currentAccount;
++    private static final long PEARGRAM_GIFT_REFRESH_MS = 5_000L;
++    private final Runnable pearGramGiftRefresh = this::refreshPearGramGiftCatalog;
++
++    private void refreshPearGramGiftCatalog() {
++        if (isDismissed() || !UserConfig.getInstance(currentAccount).isClientActivated()
++                || !OwpengramServers.ID_OWPENGRAM.equals(OwpengramServers.getServerIdForAccount(currentAccount))
++                || !getContainer().isAttachedToWindow()) {
++            return;
++        }
++        if (!ApplicationLoader.mainInterfacePaused && getContainer().isShown()
++                && ConnectionsManager.getInstance(currentAccount).getConnectionState() == ConnectionsManager.ConnectionStateConnected) {
++            StarsController.getInstance(currentAccount).loadStarGifts(true);
++        }
++        AndroidUtilities.runOnUIThread(pearGramGiftRefresh, PEARGRAM_GIFT_REFRESH_MS);
++    }
++
+     private UniversalAdapter adapter;
+     private List<TLRPC.TL_premiumGiftCodeOption> options;
+     private final Utilities.Callback<Boolean> closeParentSheet;
+@@ -675,6 +693,18 @@
+ 
+         actionBar.setTitle(getTitle());
+         NotificationCenter.listenEmojiLoading(actionBar.getTitleTextView());
++        getContainer().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
++            @Override
++            public void onViewAttachedToWindow(View v) {
++                AndroidUtilities.cancelRunOnUIThread(pearGramGiftRefresh);
++                AndroidUtilities.runOnUIThread(pearGramGiftRefresh, 1);
++            }
++
++            @Override
++            public void onViewDetachedFromWindow(View v) {
++                AndroidUtilities.cancelRunOnUIThread(pearGramGiftRefresh);
++            }
++        });
+         setupSimpleHeader(context);
+     }
+ 
+@@ -1009,6 +1039,7 @@
+ 
+     @Override
+     public void dismiss() {
++        AndroidUtilities.cancelRunOnUIThread(pearGramGiftRefresh);
+         super.dismiss();
+         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.billingProductDetailsUpdated);
+         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starGiftsLoaded);
+--- a/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java
+@@ -105,7 +105,7 @@
+     // whose TextureView is no longer attached, so the GL code below never runs. Icons by page
+     // position (Page1, 2, 3, 5, 4, 6): logo, Fast, Open, Your Server, Private, All in One.
+     // Timeline: frames 0..48 pop in once when the slide is shown, then 48..end loops.
+-    private static final boolean OWPG_LOTTIE_ICONS = true;
++    private static final boolean OWPG_LOTTIE_ICONS = false;
+     private static final int OWPG_ICON_IDLE_START = 48;
+     private static final int[] OWPG_ICONS = {
+             R.raw.owpg_intro_0_logo, R.raw.owpg_intro_1_fast, R.raw.owpg_intro_2_open,
+@@ -296,7 +296,7 @@
+         // visible there. It fades out as the user swipes to the feature pages.
+         introLogoView = new ImageView(context);
+         introLogoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+-        introLogoView.setImageResource(R.drawable.server_owpengram);
++        introLogoView.setImageResource(R.drawable.peargram_logo);
+         if (!OWPG_LOTTIE_ICONS) { // slide 1 has the animated logo in its page
+             frameLayout2.addView(introLogoView, LayoutHelper.createFrame(ICON_HEIGHT_DP, ICON_HEIGHT_DP, Gravity.CENTER));
+         }
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ServerSelectFragment.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ServerSelectFragment.java
+@@ -16,6 +16,7 @@
+ import android.view.ViewGroup;
+ import android.widget.FrameLayout;
+ import android.widget.LinearLayout;
++import android.widget.ProgressBar;
+ import android.widget.TextView;
+ 
+ import androidx.annotation.NonNull;
+@@ -85,13 +86,19 @@
+     // When >= 0, this is the account slot to log into (add-account flow).
+     // When -1, use currentAccount (first-launch flow).
+     private final int loginAccount;
++    private final boolean autoConnect;
+ 
+     public ServerSelectFragment() {
+-        this.loginAccount = -1;
++        this(-1, true);
+     }
+ 
+     public ServerSelectFragment(int loginAccount) {
++        this(loginAccount, true);
++    }
++
++    public ServerSelectFragment(int loginAccount, boolean autoConnect) {
+         this.loginAccount = loginAccount;
++        this.autoConnect = autoConnect;
+     }
+ 
+     private RecyclerListView listView;
+@@ -127,6 +134,9 @@
+ 
+     @Override
+     public boolean onFragmentCreate() {
++        if (autoConnect) {
++            return true;
++        }
+         reloadServers();
+         pingAll(true);
+         OwpengramServers.addCustomServersChangedListener(customServersChangedListener);
+@@ -147,8 +157,8 @@
+     @Override
+     public View createView(Context context) {
+         actionBar.setBackButtonImage(org.telegram.messenger.R.drawable.ic_ab_back);
+-        actionBar.setTitle("Choose a server");
+-        actionBar.setSubtitle("Pick where to sign in");
++        actionBar.setTitle(autoConnect ? "PearGram" : "Choose a server");
++        actionBar.setSubtitle(autoConnect ? "Connecting to your server" : "Pick where to sign in");
+         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+             @Override
+             public void onItemClick(int id) {
+@@ -159,6 +169,33 @@
+         FrameLayout frame = new FrameLayout(context);
+         frame.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+         fragmentView = frame;
++
++        if (autoConnect) {
++            LinearLayout loading = new LinearLayout(context);
++            loading.setOrientation(LinearLayout.VERTICAL);
++            loading.setGravity(Gravity.CENTER);
++
++            ProgressBar progressBar = new ProgressBar(context);
++            loading.addView(progressBar, new LinearLayout.LayoutParams(dp(40), dp(40)));
++
++            TextView status = new TextView(context);
++            status.setText("Connecting to PearGram…");
++            status.setTextSize(16);
++            status.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
++            status.setPadding(dp(24), dp(20), dp(24), 0);
++            loading.addView(status, new LinearLayout.LayoutParams(
++                    ViewGroup.LayoutParams.WRAP_CONTENT,
++                    ViewGroup.LayoutParams.WRAP_CONTENT));
++
++            frame.addView(loading, LayoutHelper.createFrame(
++                    LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
++            uiHandler.post(() -> {
++                if (!destroyed) {
++                    joinServer(OwpengramServers.owpengramServer());
++                }
++            });
++            return fragmentView;
++        }
+ 
+         listView = new RecyclerListView(context);
+         listView.setLayoutManager(new LinearLayoutManager(context));
+@@ -355,14 +392,20 @@
+                     endJoin();
+                     AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
+                     b.setTitle("Server unreachable");
+-                    b.setMessage("Couldn't reach " + server.name + " (" + server.host + ":" + server.port + "). Try to connect anyway?");
+-                    b.setPositiveButton("Connect", (d, w) -> {
++                    b.setMessage("Couldn't reach " + server.name + " (" + server.host + ":" + server.port + ").");
++                    final Runnable connectAnyway = () -> {
+                         if (joining || destroyed) return;
+                         joining = true;
+                         showJoinProgress();
+                         proceedJoin(server);
+-                    });
+-                    b.setNegativeButton("Cancel", null);
++                    };
++                    if (autoConnect) {
++                        b.setPositiveButton("Retry", (d, w) -> joinServer(server));
++                        b.setNegativeButton("Connect anyway", (d, w) -> connectAnyway.run());
++                    } else {
++                        b.setPositiveButton("Connect", (d, w) -> connectAnyway.run());
++                        b.setNegativeButton("Cancel", null);
++                    }
+                     showDialog(b.create());
+                 }
+             });
