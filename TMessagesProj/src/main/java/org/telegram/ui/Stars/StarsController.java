@@ -2265,7 +2265,12 @@ public class StarsController {
     }
 
     public void loadStarGifts() {
-        if (giftsLoading || giftsLoaded && (System.currentTimeMillis() - giftsRemoteTime) < 1000 * 60) return;
+        loadStarGifts(false);
+    }
+
+    /** Visible PearGram gift shop refresh: bypass the freshness window, not the in-flight guard. */
+    public void loadStarGifts(boolean forceRemote) {
+        if (giftsLoading || (!forceRemote && giftsLoaded && (System.currentTimeMillis() - giftsRemoteTime) < 1000 * 60)) return;
         giftsLoading = true;
 
         if (!giftsCacheLoaded) {
@@ -2287,7 +2292,7 @@ public class StarsController {
                 giftsLoading = false;
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starGiftsLoaded);
 
-                loadStarGifts();
+                loadStarGifts(forceRemote);
             });
         } else {
             getStarGiftsRemote(giftsHash, giftsRemote -> {
