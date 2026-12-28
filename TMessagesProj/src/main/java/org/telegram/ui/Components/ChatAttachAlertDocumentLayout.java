@@ -1366,7 +1366,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             File telegramPath = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "OwpenGram");
             if (telegramPath.exists()) {
                 fs = new ListItem();
-                fs.title = "OwpenGram";
+                fs.title = "PearGram";
                 fs.subtitle = LocaleController.getString(R.string.AppFolderInfo);
                 fs.icon = R.drawable.files_folder;
                 fs.file = telegramPath;

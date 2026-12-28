@@ -1300,30 +1300,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 builder.setMessage(getString(R.string.InvalidPhoneNumber));
             }
         }
-        builder.setNeutralButton(getString("BotHelp", R.string.BotHelp), (dialog, which) -> {
-            try {
-                PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
-                String version = String.format(Locale.US, "%s (%d)", pInfo.versionName, pInfo.versionCode);
-
-                Intent mailer = new Intent(Intent.ACTION_SENDTO);
-                mailer.setData(Uri.parse("mailto:"));
-                mailer.putExtra(Intent.EXTRA_EMAIL, new String[]{banned ? "recover@telegram.org" : "login@stel.com"});
-                if (banned) {
-                    mailer.putExtra(Intent.EXTRA_SUBJECT, "Banned phone number: " + phoneNumber);
-                    mailer.putExtra(Intent.EXTRA_TEXT, "I'm trying to use my mobile phone number: " + phoneNumber + "\nBut Telegram says it's banned. Please help.\n\nApp version: " + version + "\nOS version: SDK " + Build.VERSION.SDK_INT + "\nDevice Name: " + Build.MANUFACTURER + Build.MODEL + "\nLocale: " + Locale.getDefault());
-                } else {
-                    mailer.putExtra(Intent.EXTRA_SUBJECT, "Invalid phone number: " + phoneNumber);
-                    mailer.putExtra(Intent.EXTRA_TEXT, "I'm trying to use my mobile phone number: " + phoneNumber + "\nBut Telegram says it's invalid. Please help.\n\nApp version: " + version + "\nOS version: SDK " + Build.VERSION.SDK_INT + "\nDevice Name: " + Build.MANUFACTURER + Build.MODEL + "\nLocale: " + Locale.getDefault());
-                }
-                fragment.getParentActivity().startActivity(Intent.createChooser(mailer, "Send email..."));
-            } catch (Exception e) {
-                AlertDialog.Builder builder2 = new AlertDialog.Builder(fragment.getParentActivity());
-                builder2.setTitle(getString(R.string.RestorePasswordNoEmailTitle));
-                builder2.setMessage(getString("NoMailInstalled", R.string.NoMailInstalled));
-                builder2.setPositiveButton(getString("OK", R.string.OK), null);
-                fragment.showDialog(builder2.create());
-            }
-        });
+        builder.setNeutralButton(getString("BotHelp", R.string.BotHelp), (dialog, which) ->
+            org.telegram.messenger.browser.Browser.openUrl(fragment.getParentActivity(), org.telegram.owpengram.OwpengramServers.PEARGRAM_SUPPORT_URL));
         builder.setPositiveButton(getString("OK", R.string.OK), null);
         fragment.showDialog(builder.create());
     }
@@ -2044,6 +2022,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             setOrientation(VERTICAL);
             setGravity(Gravity.CENTER);
 
+            if (activityMode == MODE_LOGIN) {
+                ImageView pearGramLogo = new ImageView(context);
+                pearGramLogo.setImageResource(R.drawable.peargram_logo);
+                pearGramLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                pearGramLogo.setContentDescription("PearGram");
+                addView(pearGramLogo, LayoutHelper.createLinear(72, 72, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 12));
+            }
+
             titleView = new TextView(context);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
             titleView.setTypeface(AndroidUtilities.bold());
@@ -2251,6 +2237,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             setOrientation(VERTICAL);
             setGravity(Gravity.CENTER);
+
+            if (activityMode == MODE_LOGIN) {
+                ImageView pearGramLogo = new ImageView(context);
+                pearGramLogo.setImageResource(R.drawable.peargram_logo);
+                pearGramLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                pearGramLogo.setContentDescription("PearGram");
+                addView(pearGramLogo, LayoutHelper.createLinear(72, 72, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 12));
+            }
 
             titleView = new TextView(context);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
@@ -4411,122 +4405,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         new AlertDialog.Builder(context)
                                 .setTitle(getString(R.string.RestorePasswordNoEmailTitle))
                                 .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.DidNotGetTheCodeInfo, phone)))
-                                .setNeutralButton(getString(R.string.DidNotGetTheCodeHelpButton), (dialog, which) -> {
-                                    try {
-                                        PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
-                                        String version = String.format(Locale.US, "%s (%d)", pInfo.versionName, pInfo.versionCode);
-
-                                        Intent mailer = new Intent(Intent.ACTION_SENDTO);
-                                        mailer.setData(Uri.parse("mailto:"));
-                                        mailer.putExtra(Intent.EXTRA_EMAIL, new String[]{"sms@telegram.org"});
-                                        mailer.putExtra(Intent.EXTRA_SUBJECT, emailPhone + " Android Registration/Login Issue " + version + (paid ? " #paidauth" : ""));
-
-                                        StringBuilder body = new StringBuilder();
-                                        body.append("Technical Details (PLEASE DO NOT EDIT OR REMOVE)\n");
-
-                                        body.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
-                                        body.append("OS version: SDK ").append(android.os.Build.VERSION.SDK_INT).append("\n");
-                                        body.append("Locale: ").append(Locale.getDefault()).append("\n");
-                                        body.append("\n");
-                                        body.append("Target Phone: +").append(requestPhone).append("\n");
-                                        body.append("\n");
-                                        try {
-                                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP_MR1) {
-                                                final SubscriptionManager subscriptionManager = SubscriptionManager.from(getContext());
-                                                List<SubscriptionInfo> infos = null;
-                                                if (Build.VERSION.SDK_INT >= 30) {
-                                                    infos = subscriptionManager.getCompleteActiveSubscriptionInfoList();
-                                                }
-                                                if ((infos == null || infos.isEmpty()) && Build.VERSION.SDK_INT >= 28) {
-                                                    infos = subscriptionManager.getAccessibleSubscriptionInfoList();
-                                                }
-                                                if (infos == null || infos.isEmpty()) {
-                                                    infos = subscriptionManager.getActiveSubscriptionInfoList();
-                                                }
-                                                if (infos != null) {
-                                                    for (SubscriptionInfo info : infos) {
-                                                        final String number = info.getNumber();
-                                                        if (!TextUtils.isEmpty(number)) {
-                                                            final String sim = "SIM" + info.getSimSlotIndex();
-                                                            body.append(sim).append(".Phone: ").append(number).append("\n");
-                                                            body.append(sim).append(".MCC: ").append(info.getMcc()).append("\n");
-                                                            body.append(sim).append(".MNC: ").append(info.getMnc()).append("\n");
-                                                            body.append(sim).append(".Carrier: ").append(TextUtils.isEmpty(info.getCarrierName()) ? "unknown" : info.getCarrierName()).append("\n\n");
-                                                        }
-                                                    }
-                                                }
-                                            } else {
-                                                try {
-                                                    final TelephonyManager tm = (TelephonyManager) ApplicationLoader.applicationContext.getSystemService(Context.TELEPHONY_SERVICE);
-                                                    final String number = tm.getLine1Number();
-                                                    if (!TextUtils.isEmpty(number)) {
-                                                        body.append("SIM0.Phone: ").append(number).append("\n");
-                                                        body.append("SIM0.MCC: unknown\n");
-                                                        body.append("SIM0.MNC: unknown\n");
-                                                        body.append("SIM0.Carrier: unknown\n\n");
-                                                    }
-                                                } catch (Exception e) {
-                                                    FileLog.e(e);
-                                                }
-                                            }
-                                        } catch (Exception e) {
-                                            FileLog.e(e);
-                                        }
-                                        if (Build.VERSION.SDK_INT >= 29) {
-                                            try {
-                                                TelephonyManager tm = context.getSystemService(TelephonyManager.class);
-                                                ConnectivityManager cm = context.getSystemService(ConnectivityManager.class);
-                                                SignalStrength signal = tm.getSignalStrength();
-                                                if (signal != null) {
-                                                    body.append("Signal: ").append(signal.getLevel()).append("/4\n");
-                                                } else {
-                                                    body.append("Signal: unknown\n");
-                                                }
-                                            } catch (Exception e) {
-                                                FileLog.e(e);
-                                            }
-                                        } else {
-                                            body.append("Signal: unknown\n");
-                                        }
-                                        body.append("Wi-Fi: ").append(AndroidUtilities.isWifiEnabled(context)).append("\n");
-                                        body.append("Airplane Mode: ").append(AndroidUtilities.isInAirplaneMode(context)).append("\n");
-                                        body.append("\n");
-                                        body.append("App: ").append(BuildVars.APP_ID).append("\n");
-                                        final String versionType;
-                                        switch (pInfo.versionCode % 10) {
-                                            case 1:
-                                            case 2:
-                                                versionType = "store";
-                                                break;
-                                            default:
-                                            case 9:
-                                                if (ApplicationLoader.isStandaloneBuild()) {
-                                                    versionType = "direct";
-                                                } else if (ApplicationLoader.isBetaBuild()) {
-                                                    versionType = "beta";
-                                                } else if (ApplicationLoader.isHuaweiStoreBuild()) {
-                                                    versionType = "huawei";
-                                                } else {
-                                                    versionType = "universal";
-                                                }
-                                                break;
-                                        }
-                                        body.append("App version: ").append(version).append(" ").append(versionType).append("\n");
-                                        body.append("\n");
-                                        body.append("Issue: ").append(paid ? "no_otp" : "no_otp_paid").append("\n");
-                                        if (!TextUtils.isEmpty(lastError)) {
-                                            body.append("Error: ").append(lastError).append("\n");
-                                        }
-                                        body.append("\n\n================================================\n");
-                                        body.append("WRITE YOUR COMMENT HERE:\n");
-                                        body.append("\n");
-                                        body.append("\n");
-                                        mailer.putExtra(Intent.EXTRA_TEXT, body.toString());
-                                        getContext().startActivity(Intent.createChooser(mailer, "Send email..."));
-                                    } catch (Exception e) {
-                                        needShowAlert(getString(R.string.AppName), getString("NoMailInstalled", R.string.NoMailInstalled));
-                                    }
-                                })
+                                .setNeutralButton(getString(R.string.DidNotGetTheCodeHelpButton), (dialog, which) ->
+                                    org.telegram.messenger.browser.Browser.openUrl(context, org.telegram.owpengram.OwpengramServers.PEARGRAM_SUPPORT_URL))
                                 .setPositiveButton(getString(R.string.Close), null)
                                 .setNegativeButton(getString(R.string.DidNotGetTheCodeEditNumberButton), (dialog, which) -> setPage(VIEW_PHONE_INPUT, true, null, true))
                                 .show();
@@ -10440,17 +10320,17 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             optionsButton.setOnClickListener(v -> {
                 ItemOptions.makeOptions(LoginActivity.this, optionsButton)
                     .add(R.drawable.msg_help, getString(R.string.SettingsHelp), () -> {
+                        if (TextUtils.isEmpty(support_email_email)) {
+                            org.telegram.messenger.browser.Browser.openUrl(getContext(), org.telegram.owpengram.OwpengramServers.PEARGRAM_SUPPORT_URL);
+                            return;
+                        }
                         try {
                             PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
                             String version = String.format(Locale.US, "%s (%d)", pInfo.versionName, pInfo.versionCode);
 
                             Intent mailer = new Intent(Intent.ACTION_SENDTO);
                             mailer.setData(Uri.parse("mailto:"));
-                            if (!TextUtils.isEmpty(support_email_email)) {
-                                mailer.putExtra(Intent.EXTRA_EMAIL, new String[]{support_email_email});
-                            } else {
-                                mailer.putExtra(Intent.EXTRA_EMAIL, new String[]{"sms@telegram.org"});
-                            }
+                            mailer.putExtra(Intent.EXTRA_EMAIL, new String[]{support_email_email});
                             if (!TextUtils.isEmpty(support_email_subject)) {
                                 mailer.putExtra(Intent.EXTRA_SUBJECT, support_email_subject);
                             } else {

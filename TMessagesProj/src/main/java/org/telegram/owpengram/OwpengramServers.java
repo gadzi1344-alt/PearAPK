@@ -41,6 +41,7 @@ public class OwpengramServers {
     public static final String ID_TELEGRAM  = "telegram";
 
     /** Public repository of the PearGram server, opened from the settings entry. */
+    public static final String PEARGRAM_SUPPORT_URL = "https://pear-me.duckdns.org/";
     public static final String SERVER_REPO_URL = "https://github.com/gadzi1344-alt/PearGram-";
 
     // Fired whenever the stored custom-server list changes (add/update/remove,
