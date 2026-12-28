@@ -2553,10 +2553,11 @@ public class MessagesController extends BaseController implements NotificationCe
         final TL_stars.starGiftAttributeBackdrop backdrop = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
         final TL_stars.starGiftAttributePattern pattern = findAttribute(gift.attributes, TL_stars.starGiftAttributePattern.class);
         status.title = gift.title + " #" + gift.num;
-        if (model != null) {
+        status.slug = gift.slug != null ? gift.slug : "";
+        if (model != null && model.document != null) {
             status.document_id = model.document.id;
         }
-        if (pattern != null) {
+        if (pattern != null && pattern.document != null) {
             status.pattern_document_id = pattern.document.id;
         }
         if (backdrop != null) {
@@ -2576,39 +2577,114 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void updateEmojiStatus(long dialogId, TLRPC.EmojiStatus newStatus, TL_stars.StarGift gift) {
-        final boolean myself = dialogId == 0 || dialogId == getUserConfig().getClientUserId();
-        TLRPC.EmojiStatus new_emoji_status = newStatus;
-        if (new_emoji_status instanceof TLRPC.TL_inputEmojiStatusCollectible && gift instanceof TL_stars.TL_starGiftUnique) {
-            new_emoji_status = emojiStatusCollectibleFromGift((TL_stars.TL_starGiftUnique) gift);
-        }
+        final long selfId = getUserConfig().getClientUserId();
+        final boolean myself = dialogId == 0 || dialogId == selfId;
+        final long statusDialogId = myself ? selfId : dialogId;
+        final TLRPC.User selfUser = myself ? getUserConfig().getCurrentUser() : null;
+        final TLRPC.Chat statusChat = myself ? null : getChat(-dialogId);
+        final TLRPC.EmojiStatus previous = myself ? (selfUser == null ? null : selfUser.emoji_status) :
+                (statusChat == null ? null : statusChat.emoji_status);
+        TLRPC.EmojiStatus projected = newStatus;
+        if (newStatus instanceof TLRPC.TL_inputEmojiStatusCollectible) {
+            if (gift instanceof TL_stars.TL_starGiftUnique) {
+                final TL_stars.TL_starGiftUnique unique = (TL_stars.TL_starGiftUnique) gift;
+                final TLRPC.TL_inputEmojiStatusCollectible input = (TLRPC.TL_inputEmojiStatusCollectible) newStatus;
+                final TLRPC.TL_emojiStatusCollectible complete = emojiStatusCollectibleFromGift(unique);
+                complete.flags = input.flags & 1;
+                complete.until = input.until;
 
-        TLObject r;
+                // The gift already carries its real model and pattern documents.
+                // Cache them in this account so the status is visible before a network fetch.
+                final TL_stars.starGiftAttributeModel model = findAttribute(unique.attributes, TL_stars.starGiftAttributeModel.class);
+                final TL_stars.starGiftAttributePattern pattern = findAttribute(unique.attributes, TL_stars.starGiftAttributePattern.class);
+                if (model != null && model.document != null) {
+                    AnimatedEmojiDrawable.getDocumentFetcher(currentAccount).putDocument(model.document);
+                }
+                if (pattern != null && pattern.document != null) {
+                    AnimatedEmojiDrawable.getDocumentFetcher(currentAccount).putDocument(pattern.document);
+                }
+                projected = complete.document_id != 0 ? complete : previous;
+            } else {
+                // An input constructor is not a displayable or persistable user status.
+                projected = previous;
+            }
+        }
+        final TLRPC.EmojiStatus displayed = projected;
+        final TLObject request;
         if (myself) {
             TL_account.updateEmojiStatus req = new TL_account.updateEmojiStatus();
             req.emoji_status = newStatus;
-            r = req;
-
-            TLRPC.User user = getUserConfig().getCurrentUser();
-            if (user != null) {
-                user.emoji_status = new_emoji_status;
-                getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
+            request = req;
+            if (selfUser != null) {
+                setPearEmojiStatus(selfUser, displayed);
+                final TLRPC.User cached = getUser(selfId);
+                if (cached != selfUser) setPearEmojiStatus(cached, displayed);
+                getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, selfUser);
             }
         } else {
             TLRPC.TL_channels_updateEmojiStatus req = new TLRPC.TL_channels_updateEmojiStatus();
             req.channel = getInputChannel(-dialogId);
             req.emoji_status = newStatus;
-            r = req;
-
-            TLRPC.Chat chat = getChat(-dialogId);
-            if (chat != null) {
-                chat.flags |= 512;
-                chat.emoji_status = new_emoji_status;
-                putChat(chat, true);
+            request = req;
+            if (statusChat != null) {
+                statusChat.emoji_status = displayed;
+                statusChat.flags = displayed == null ? statusChat.flags & ~512 : statusChat.flags | 512;
+                putChat(statusChat, true);
             }
         }
-        getMessagesController().updateEmojiStatusUntilUpdate(dialogId, new_emoji_status);
+        updateEmojiStatusUntilUpdate(statusDialogId, displayed);
         getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS);
-        getConnectionsManager().sendRequest(r, null);
+
+        getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (getUserConfig().getClientUserId() != selfId) return;
+            final boolean accepted = error == null &&
+                    (myself ? response instanceof TLRPC.TL_boolTrue : response instanceof TLRPC.Updates);
+            if (accepted) {
+                if (myself) {
+                    // Serialize the complete confirmed status, including slug and flags.
+                    getUserConfig().saveConfig(true);
+                } else {
+                    processUpdates((TLRPC.Updates) response, false);
+                }
+                return;
+            }
+            // Never keep a status that the server rejected. Do not overwrite
+            // a more recent status selection or an authoritative server update.
+            if (myself) {
+                final TLRPC.User user = getUserConfig().getCurrentUser();
+                if (user != null && user.emoji_status == displayed) {
+                    setPearEmojiStatus(user, previous);
+                    final TLRPC.User cached = getUser(selfId);
+                    if (cached != user && cached != null && cached.emoji_status == displayed) {
+                        setPearEmojiStatus(cached, previous);
+                    }
+                    updateEmojiStatusUntilUpdate(selfId, previous);
+                    getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
+                    getUserConfig().saveConfig(true);
+                    loadFullUser(user, 0, true);
+                }
+            } else {
+                final TLRPC.Chat chat = getChat(-dialogId);
+                if (chat != null && chat.emoji_status == displayed) {
+                    chat.emoji_status = previous;
+                    chat.flags = previous == null ? chat.flags & ~512 : chat.flags | 512;
+                    updateEmojiStatusUntilUpdate(dialogId, previous);
+                    loadFullChat(chat.id, 0, true);
+                }
+            }
+            getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS);
+            if (error != null) {
+                BulletinFactory.showError(error);
+            } else {
+                BulletinFactory.showError("EMOJI_STATUS_INVALID");
+            }
+        }));
+    }
+
+    private static void setPearEmojiStatus(TLRPC.User user, TLRPC.EmojiStatus status) {
+        if (user == null) return;
+        user.emoji_status = status;
+        user.flags = status == null ? user.flags & ~(1 << 30) : user.flags | (1 << 30);
     }
 
     public void removeFilter(DialogFilter filter) {
@@ -20084,15 +20160,20 @@ public class MessagesController extends BaseController implements NotificationCe
                         TLRPC.User currentUser = getUser(update.user_id);
 
                         if (currentUser != null) {
-                            currentUser.id = update.user_id;
-                            currentUser.emoji_status = update.emoji_status;
-                            if (UserObject.isUserSelf(currentUser)) {
-                                getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, currentUser);
+                            setPearEmojiStatus(currentUser, update.emoji_status);
+                        }
+                        updateEmojiStatusUntilUpdate(update.user_id, update.emoji_status);
+                        if (update.user_id == getUserConfig().getClientUserId()) {
+                            final TLRPC.User self = getUserConfig().getCurrentUser();
+                            if (self != null) {
+                                setPearEmojiStatus(self, update.emoji_status);
+                                getUserConfig().saveConfig(true);
+                                getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, self);
                             }
                         }
                         TLRPC.User toDbUser = new TLRPC.TL_user();
                         toDbUser.id = update.user_id;
-                        toDbUser.emoji_status = update.emoji_status;
+                        setPearEmojiStatus(toDbUser, update.emoji_status);
                         dbUsers.add(toDbUser);
                     } else if (baseUpdate instanceof TL_update.TL_updateUserName) {
                         TL_update.TL_updateUserName update = (TL_update.TL_updateUserName) baseUpdate;

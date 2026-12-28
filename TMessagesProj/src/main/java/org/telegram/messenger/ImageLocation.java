@@ -482,7 +482,9 @@ public class ImageLocation {
             }
         } else if (location != null) {
             String key = location.volume_id + "_" + location.local_id;
-            if (currentAccount >= 0) {
+            // Locally generated previews are written under device-wide temporary IDs.
+            // Only remote locations need the server namespace.
+            if (currentAccount >= 0 && !(location.volume_id == Integer.MIN_VALUE && location.local_id < 0)) {
                 try {
                     String scope = OwpengramServers.serverScopeKeyForAccount(currentAccount);
                     if (!scope.isEmpty()) {

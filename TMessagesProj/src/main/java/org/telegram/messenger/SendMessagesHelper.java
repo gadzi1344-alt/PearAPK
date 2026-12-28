@@ -8822,9 +8822,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         }
                         if (size2.location.volume_id == Integer.MIN_VALUE && size.type.equals(size2.type) || size.w == size2.w && size.h == size2.h) {
                             found = true;
-                            String fileName = size2.location.volume_id + "_" + size2.location.local_id;
-                            String fileName2 = size.location.volume_id + "_" + size.location.local_id;
-                            if (fileName.equals(fileName2)) {
+                            final ImageLocation oldLocation = ImageLocation.getForPhoto(size2, newMedia.photo);
+                            final ImageLocation newLocation = ImageLocation.getForPhoto(size, sentMedia.photo);
+                            final String fileName = oldLocation == null ? null : oldLocation.getKey(newMsgObj, null, false, currentAccount);
+                            final String fileName2 = newLocation == null ? null : newLocation.getKey(sentMessage, null, false, currentAccount);
+                            if (fileName == null || fileName2 == null || fileName.equals(fileName2)) {
                                 break;
                             }
                             File cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName + ".jpg");
@@ -8835,20 +8837,24 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 cacheFile2 = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName2 + ".jpg");
                             }
                             cacheFile.renameTo(cacheFile2);
-                            ImageLoader.getInstance().replaceImageInCache(fileName, fileName2, ImageLocation.getForPhoto(size, sentMedia.photo), post);
+                            ImageLoader.getInstance().replaceImageInCache(fileName, fileName2, newLocation, post);
                             size2.location = size.location;
                             size2.size = size.size;
                             break;
                         }
                     }
                     if (!found) {
-                        String fileName = size2.location.volume_id + "_" + size2.location.local_id;
-                        File cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName + ".jpg");
-                        cacheFile.delete();
+                        final ImageLocation oldLocation = ImageLocation.getForPhoto(size2, newMedia.photo);
+                        final String fileName = oldLocation == null ? null : oldLocation.getKey(newMsgObj, null, false, currentAccount);
+                        // A self-hosted server can return a different thumbnail size set.
+                        // Leave the local preview in the normal cache until it is evicted.
                         if ("s".equals(size2.type) && strippedNew != null) {
                             newMedia.photo.sizes.set(b, strippedNew);
                             ImageLocation location = ImageLocation.getForPhoto(strippedNew, sentMedia.photo);
-                            ImageLoader.getInstance().replaceImageInCache(fileName, location.getKey(sentMessage, null, false), location, post);
+                            final String newKey = location == null ? null : location.getKey(sentMessage, null, false, currentAccount);
+                            if (fileName != null && newKey != null) {
+                                ImageLoader.getInstance().replaceImageInCache(fileName, newKey, location, post);
+                            }
                         }
                     }
                 }

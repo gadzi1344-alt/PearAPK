@@ -23234,7 +23234,9 @@ public class ChatActivity extends BaseFragment implements
                         updatedForward = obj.isForwarded() && (obj.messageOwner.reply_markup == null && newMsgObj.reply_markup != null || !obj.messageOwner.message.equals(newMsgObj.message));
                         mediaUpdated = updatedForward ||
                                 obj.messageOwner.params != null && obj.messageOwner.params.containsKey("query_id") ||
-                                newMsgObj.media != null && obj.messageOwner.media != null && !newMsgObj.media.getClass().equals(obj.messageOwner.media.getClass());
+                                newMsgObj.media != null && obj.messageOwner.media != null && !newMsgObj.media.getClass().equals(obj.messageOwner.media.getClass()) ||
+                                // The upload acknowledgement replaces temporary photo locations even when the media class is unchanged.
+                                newMsgObj.media instanceof TLRPC.TL_messageMediaPhoto && newMsgObj.media.photo != null;
                     } catch (Exception e) {
                         FileLog.e(e);
                     }
