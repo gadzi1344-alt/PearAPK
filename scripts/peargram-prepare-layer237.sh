@@ -99,9 +99,11 @@ git add TMessagesProj/src/main/java/org/telegram/messenger/{FileLoader,ImageLoca
 python3 scripts/peargram-layer237-badges.py | tee -a "$report"
 python3 scripts/peargram-layer237-bundled-badges.py | tee -a "$report"
 python3 scripts/peargram-layer237-paid-calls.py | tee -a "$report"
+python3 scripts/peargram-layer237-nft-stability.py | tee -a "$report"
+git add TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 git add TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ChatCustomReactionsEditActivity.java TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPPreNotificationService.java TMessagesProj/src/main/java/org/telegram/ui/Stars/{StarsController,StarsReactionsSheet}.java
-sed -i 's/^APP_VERSION_CODE=7421$/APP_VERSION_CODE=7424/' gradle.properties
-grep -qx 'APP_VERSION_CODE=7424' gradle.properties
+sed -i 's/^APP_VERSION_CODE=7421$/APP_VERSION_CODE=7425/' gradle.properties
+grep -qx 'APP_VERSION_CODE=7425' gradle.properties
 git add -f TMessagesProj/src/main/res/raw/pear_{major,hold,official}_bundled.tgs TMessagesProj/src/main/res/drawable/pear_{major,hold,official}_bundled.xml
 git add gradle.properties TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java TMessagesProj/src/main/java/org/telegram/ui/Cells/UserCell.java TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
 # Verify the actual schema, application identity, pinned server, and login branding.
