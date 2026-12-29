@@ -92,6 +92,9 @@ if test -n "$(git diff --name-only --diff-filter=U)"; then
     echo "::error::Manual integration needed; APK signing has not started."
     exit 1
 fi
+# Apply the photo and wearable gift regression fixes after the reviewed O11 merge.
+python3 scripts/peargram-layer237-regressions.py | tee -a "$report"
+git add TMessagesProj/src/main/java/org/telegram/messenger/{FileLoader,ImageLocation,MessagesController,SendMessagesHelper}.java TMessagesProj/src/main/java/org/telegram/ui/{ChatActivity,IntroActivity,ProfileActivity}.java TMessagesProj/src/main/res/drawable/peargram_login_mark.xml
 # Verify the actual schema, application identity, pinned server, and login branding.
 grep -Eq 'public static final int LAYER = 237;' TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java
 grep -qx 'APP_PACKAGE=com.peargram.messenger' gradle.properties
@@ -104,4 +107,5 @@ test -f TMessagesProj/src/main/res/drawable-nodpi/peargram_logo.png
 git diff --check --cached "$UPSTREAM" -- TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java TMessagesProj/src/main/java/org/telegram/ui/ServerSelectFragment.java
 git submodule sync --recursive
 git submodule update --init --recursive --jobs 4
+grep -q 'R.drawable.peargram_login_mark' TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java
 echo "Layer 237 source preparation passed" | tee -a "$report"
