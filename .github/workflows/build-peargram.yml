@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - peargram/layer237-preview
       - peargram/live-gift-catalog
 
 concurrency:
