@@ -95,6 +95,11 @@ fi
 # Apply the photo and wearable gift regression fixes after the reviewed O11 merge.
 python3 scripts/peargram-layer237-regressions.py | tee -a "$report"
 git add TMessagesProj/src/main/java/org/telegram/messenger/{FileLoader,ImageLocation,MessagesController,SendMessagesHelper}.java TMessagesProj/src/main/java/org/telegram/ui/{ChatActivity,IntroActivity,ProfileActivity}.java TMessagesProj/src/main/res/drawable/peargram_login_mark.xml
+# Add independent verification and wearable-status slots after the O11 fixes.
+python3 scripts/peargram-layer237-badges.py | tee -a "$report"
+sed -i 's/^APP_VERSION_CODE=7421$/APP_VERSION_CODE=7422/' gradle.properties
+grep -qx 'APP_VERSION_CODE=7422' gradle.properties
+git add gradle.properties TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java TMessagesProj/src/main/java/org/telegram/ui/Cells/UserCell.java TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
 # Verify the actual schema, application identity, pinned server, and login branding.
 grep -Eq 'public static final int LAYER = 237;' TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java
 grep -qx 'APP_PACKAGE=com.peargram.messenger' gradle.properties
