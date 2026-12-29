@@ -1432,12 +1432,20 @@ public class FileLoader extends BaseController {
             return new File("");
         }
         if (documentId != 0) {
-            String path = getInstance(UserConfig.selectedAccount).getFileDatabase().getPath(documentId, dcId, type, useFileDatabaseQueue);
+            String path = getFileDatabase().getPath(documentId, dcId, type, useFileDatabaseQueue);
             if (path != null) {
                 return new File(path);
             }
         }
-        return new File(dir, getAttachFileName(attach, ext));
+        TLRPC.FileLocation fileLocation = null;
+        if (attach instanceof TLRPC.PhotoSize) {
+            fileLocation = ((TLRPC.PhotoSize) attach).location;
+        } else if (attach instanceof TLRPC.FileLocation) {
+            fileLocation = (TLRPC.FileLocation) attach;
+        }
+        // Keep the actual file path consistent with ImageLoader's scoped URL.
+        return new File(dir, fileLocation == null ? getAttachFileName(attach, ext) :
+                scopedFileLocationName(fileLocation, ext, currentAccount));
     }
 
     public FilePathDatabase getFileDatabase() {
@@ -1659,7 +1667,8 @@ public class FileLoader extends BaseController {
      */
     private static String scopedFileLocationName(TLRPC.FileLocation location, String ext, int currentAccount) {
         String name = getAttachFileName(location, ext);
-        if (currentAccount >= 0 && !TextUtils.isEmpty(name)) {
+        if (currentAccount >= 0 && !TextUtils.isEmpty(name) &&
+                !(location.volume_id == Integer.MIN_VALUE && location.local_id < 0)) {
             try {
                 String scope = OwpengramServers.serverScopeKeyForAccount(currentAccount);
                 if (!scope.isEmpty()) {

@@ -4530,7 +4530,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else if (position == policyRow) {
                 Browser.openUrl(getParentActivity(), LocaleController.getString(R.string.PrivacyPolicyUrl));
             } else if (position == owpengramRow) {
-                Browser.openUrl(getParentActivity(), org.telegram.owpengram.OwpengramServers.SERVER_REPO_URL);
+                Browser.openUrl(getParentActivity(), org.telegram.owpengram.OwpengramServers.PEARGRAM_SUPPORT_URL);
             } else if (position == sendLogsRow) {
                 sendLogs(getParentActivity(), false);
             } else if (position == sendLastLogsRow) {
@@ -6914,18 +6914,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 emojiStatusGiftId = gift != null ? gift.id : null;
                 getMessagesController().updateEmojiStatus(currentChat == null ? 0 : -currentChat.id, emojiStatus, gift);
+                final TL_stars.starGiftAttributeModel giftModel = gift == null ? null :
+                        StarsController.findAttribute(gift.attributes, TL_stars.starGiftAttributeModel.class);
+                final Long displayDocumentId = giftModel != null && giftModel.document != null ?
+                        Long.valueOf(giftModel.document.id) : documentId;
                 if (emojiStatusDrawable != null) {
-                    if (documentId == null && currentChat == null) {
+                    if (giftModel != null && giftModel.document != null) {
+                        emojiStatusDrawable.set(giftModel.document, true);
+                    } else if (displayDocumentId == null && currentChat == null) {
                         emojiStatusDrawable.set(getPremiumCrossfadeDrawable(), true);
-                    } else if (documentId != null) {
-                        emojiStatusDrawable.set(documentId, true);
+                    } else if (displayDocumentId != null) {
+                        emojiStatusDrawable.set(displayDocumentId, true);
                     } else {
                         emojiStatusDrawable.set((Drawable) null, true);
                     }
                     emojiStatusDrawable.setParticles(gift != null, true);
                 }
-                if (documentId != null) {
-                    animatedStatusView.animateChange(ReactionsLayoutInBubble.VisibleReaction.fromCustomEmoji(documentId));
+                if (displayDocumentId != null) {
+                    animatedStatusView.animateChange(ReactionsLayoutInBubble.VisibleReaction.fromCustomEmoji(displayDocumentId));
                 }
                 updateEmojiStatusDrawableColor();
                 updateEmojiStatusEffectPosition();
@@ -11388,6 +11394,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private Drawable getEmojiStatusDrawable(TLRPC.EmojiStatus emojiStatus, boolean switchable, boolean animated) {
         if (emojiStatusDrawable == null) {
             emojiStatusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, AndroidUtilities.dp(24), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
+            emojiStatusDrawable.setCurrentAccount(currentAccount);
             if (fragmentViewAttached) {
                 emojiStatusDrawable.attach();
             }
@@ -13923,7 +13930,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else if (position == policyRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.PrivacyPolicy), R.drawable.msg2_policy, true);
                     } else if (position == owpengramRow) {
-                        textCell.setTextAndIcon("OwpenGram", R.drawable.github_logo, false);
+                        textCell.setTextAndIcon(getString(R.string.PearGramSupport), R.drawable.settings_ask, false);
                     } else if (position == sendLogsRow) {
                         textCell.setText(LocaleController.getString(R.string.DebugSendLogs), true);
                     } else if (position == sendLastLogsRow) {

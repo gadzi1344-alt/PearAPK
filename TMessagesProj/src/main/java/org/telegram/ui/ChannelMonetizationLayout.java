@@ -750,7 +750,8 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
         }
         starsBalance = amount;
         starsBalanceTitle.setText(ssb);
-        starsBalanceSubtitle.setText("≈" + BillingController.getInstance().formatCurrency((long) (stars_rate * amount.amount * 100.0), "USD"));
+        starsBalanceSubtitle.setVisibility(stars_rate > 0 ? VISIBLE : GONE);
+        starsBalanceSubtitle.setText(stars_rate > 0 ? "≈" + BillingController.getInstance().formatCurrency((long) (stars_rate * amount.amount * 100.0), "USD") : "");
         starsBalanceEditTextContainer.setVisibility(amount.amount > 0 ? VISIBLE : GONE);
         if (starsBalanceEditTextAll) {
             starsBalanceEditTextIgnore = true;
@@ -803,7 +804,7 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
         starsRevenueChart = StatisticActivity.createViewData(stats.revenue_graph, getString(R.string.MonetizationGraphStarsRevenue), 2);
         if (starsRevenueChart != null && starsRevenueChart.chartData != null && starsRevenueChart.chartData.lines != null && !starsRevenueChart.chartData.lines.isEmpty() && starsRevenueChart.chartData.lines.get(0) != null) {
             starsRevenueChart.chartData.lines.get(0).colorKey = Theme.key_statisticChartLine_golden;
-            starsRevenueChart.chartData.yRate = (float) (1.0 / stars_rate / 100.0);
+            starsRevenueChart.chartData.yRate = stars_rate > 0 ? (float) (1.0 / stars_rate / 100.0) : 0f;
         }
         setupBalances(false, stats.status);
 
@@ -894,9 +895,8 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
             proceedsAvailable = true;
             balanceButton.setVisibility(balances.available_balance.amount > 0 && balances.withdrawal_enabled ? View.VISIBLE : View.GONE);
         } else {
-            if (stars_rate == 0) {
-                return;
-            }
+            // PearGram internal Stars have no external fiat conversion rate.
+            availableValue.hasStarsFiat = lastWithdrawalValue.hasStarsFiat = lifetimeValue.hasStarsFiat = stars_rate > 0;
             availableValue.contains2 = true;
             availableValue.crypto_amount2 = balances.available_balance;
             availableValue.amount2 = (long) (availableValue.crypto_amount2.amount * stars_rate * 100.0);
@@ -1229,7 +1229,9 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
                 }
                 amountContainer[i].setVisibility(View.VISIBLE);
                 cryptoAmountView[i].setText(cryptoAmount);
-                amountView[i].setText("≈" + BillingController.getInstance().formatCurrency(amount, value.currency));
+                final boolean showFiat = i == 0 || value.hasStarsFiat;
+                amountView[i].setVisibility(showFiat ? View.VISIBLE : View.GONE);
+                amountView[i].setText(showFiat ? "≈" + BillingController.getInstance().formatCurrency(amount, value.currency) : "");
             }
         }
 
@@ -1249,6 +1251,7 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
         public String currency;
 
         public boolean contains2;
+        public boolean hasStarsFiat;
         public String crypto_currency2;
         public TL_stars.StarsAmount crypto_amount2 = TL_stars.StarsAmount.ofStars(0);
         public long amount2;

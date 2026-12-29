@@ -63,6 +63,7 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.QueryProductDetailsParams;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BillingController;
 import org.telegram.messenger.BirthdayController;
 import org.telegram.messenger.BuildVars;
@@ -86,6 +87,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.Choreographer60FpsContent;
 import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
+import org.telegram.owpengram.OwpengramServers;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -152,6 +154,22 @@ import java.util.stream.Collectors;
 public class GiftSheet extends BottomSheetWithRecyclerListView implements NotificationCenter.NotificationCenterDelegate {
 
     private final int currentAccount;
+    private static final long PEARGRAM_GIFT_REFRESH_MS = 5_000L;
+    private final Runnable pearGramGiftRefresh = this::refreshPearGramGiftCatalog;
+
+    private void refreshPearGramGiftCatalog() {
+        if (isDismissed() || !UserConfig.getInstance(currentAccount).isClientActivated()
+                || !OwpengramServers.ID_OWPENGRAM.equals(OwpengramServers.getServerIdForAccount(currentAccount))
+                || !getContainer().isAttachedToWindow()) {
+            return;
+        }
+        if (!ApplicationLoader.mainInterfacePaused && getContainer().isShown()
+                && ConnectionsManager.getInstance(currentAccount).getConnectionState() == ConnectionsManager.ConnectionStateConnected) {
+            StarsController.getInstance(currentAccount).loadStarGifts(true);
+        }
+        AndroidUtilities.runOnUIThread(pearGramGiftRefresh, PEARGRAM_GIFT_REFRESH_MS);
+    }
+
     private UniversalAdapter adapter;
     private List<TLRPC.TL_premiumGiftCodeOption> options;
     private final Utilities.Callback<Boolean> closeParentSheet;
@@ -680,6 +698,18 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
 
         actionBar.setTitle(getTitle());
         NotificationCenter.listenEmojiLoading(actionBar.getTitleTextView());
+        getContainer().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                AndroidUtilities.cancelRunOnUIThread(pearGramGiftRefresh);
+                AndroidUtilities.runOnUIThread(pearGramGiftRefresh, 1);
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                AndroidUtilities.cancelRunOnUIThread(pearGramGiftRefresh);
+            }
+        });
     }
 
     private boolean shownCollectiblesInfo;
@@ -777,6 +807,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
 
     @Override
     public void dismiss() {
+        AndroidUtilities.cancelRunOnUIThread(pearGramGiftRefresh);
         super.dismiss();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.billingProductDetailsUpdated);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starGiftsLoaded);
